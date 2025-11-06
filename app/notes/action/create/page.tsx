@@ -3,7 +3,7 @@ import NoteForm from "@/components/NoteForm/NoteForm";
 import css from "./CreateNote.module.css"; 
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://your-app.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://08-zustand-two-livid.vercel.app/";
 const OG_IMAGE =
   "https://ac.goit.global/fullstack/react/notehub-og-meta.jpg";
 

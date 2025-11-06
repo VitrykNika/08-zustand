@@ -1,120 +1,96 @@
-"use client"
+"use client";
 import css from "./NoteForm.module.css";
-import { Formik, Form, Field, type FormikHelpers, ErrorMessage } from "formik";
-import * as Yup from "yup";
-import type { FormValues } from "../../types/note";
+import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createNote } from "@/lib/api";
+import { useNoteStore } from "@/lib/store/noteStore";
+import type { NoteTag } from "@/types/note";
 
-interface NoteFormProps {
-  onClose: () => void;
-}
+export default function NoteForm() {
+  const router = useRouter();
+  const qc = useQueryClient();
 
-const formValues: FormValues = {
-  title: "",
-  content: "",
-  tag: "Todo",
-};
-const OrderSchema = Yup.object().shape({
-  title: Yup.string()
-    .min(3, "Too short!")
-    .max(50, "Too long!")
-    .required("Required field"),
-  content: Yup.string().max(500, "Too long"),
-  tag: Yup.string()
-    .oneOf(["Work", "Personal", "Meeting", "Shopping", "Todo"])
-    .required("Required field"),
-});
-export default function NoteForm({ onClose }: NoteFormProps) {
-  const queryClient = useQueryClient();
-  const { mutate } = useMutation({
-    mutationFn: (values: FormValues) => createNote(values),
-    onSuccess() {
-      queryClient.invalidateQueries({
-        queryKey: ["notes"],
-      });
-      onClose();
+  const { draft, setDraft, clearDraft } = useNoteStore();
+
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (payload: { title: string; content?: string; tag: NoteTag }) =>
+      createNote(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notes"] });
     },
   });
-  const handleSubmit = async (
-    values: FormValues,
-    formikHelpers: FormikHelpers<FormValues>
-  ) => {
-    mutate(values);
 
-    formikHelpers.resetForm();
-  };
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!draft.title.trim()) return;
+
+    await mutateAsync({
+      title: draft.title.trim(),
+      content: draft.content.trim(),
+      tag: draft.tag,
+    });
+    
+    clearDraft();
+    router.back();
+  }
+
+  function onCancel() {
+    router.back();
+  }
+
   return (
-    <Formik
-      initialValues={formValues}
-      onSubmit={handleSubmit}
-      validationSchema={OrderSchema}
-    >
-      {({ isSubmitting }) => {
-        return (
-          <Form className={css.form}>
-            <div className={css.formGroup}>
-              <label htmlFor="title">Title</label>
-              <Field
-                id="title"
-                type="text"
-                name="title"
-                className={css.input}
-              />
-              <ErrorMessage
-                name="title"
-                component="span"
-                className={css.error}
-              />
-            </div>
+    <form className={css.form} onSubmit={onSubmit}>
+      <div className={css.formGroup}>
+        <label htmlFor="title">Title</label>
+        <input
+          id="title"
+          name="title"
+          type="text"
+          className={css.input}
+          value={draft.title}
+          onChange={(e) => setDraft({ title: e.target.value })}
+          required
+        />
+      </div>
 
-            <div className={css.formGroup}>
-              <label htmlFor="content">Content</label>
-              <Field
-                as="textarea"
-                id="content"
-                name="content"
-                rows={8}
-                className={css.textarea}
-              />
-              <ErrorMessage
-                name="content"
-                component="span"
-                className={css.error}
-              />
-            </div>
+      <div className={css.formGroup}>
+        <label htmlFor="content">Content</label>
+        <textarea
+          id="content"
+          name="content"
+          rows={8}
+          className={css.textarea}
+          value={draft.content}
+          onChange={(e) => setDraft({ content: e.target.value })}
+        />
+      </div>
 
-            <div className={css.formGroup}>
-              <label htmlFor="tag">Tag</label>
-              <Field as="select" id="tag" name="tag" className={css.select}>
-                <option value="Todo">Todo</option>
-                <option value="Work">Work</option>
-                <option value="Personal">Personal</option>
-                <option value="Meeting">Meeting</option>
-                <option value="Shopping">Shopping</option>
-              </Field>
-              <ErrorMessage name="tag" component="span" className={css.error} />
-            </div>
+      <div className={css.formGroup}>
+        <label htmlFor="tag">Tag</label>
+        <select
+          id="tag"
+          name="tag"
+          className={css.select}
+          value={draft.tag}
+          onChange={(e) => setDraft({ tag: e.target.value as NoteTag })}
+          required
+        >
+          <option value="Todo">Todo</option>
+          <option value="Work">Work</option>
+          <option value="Personal">Personal</option>
+          <option value="Meeting">Meeting</option>
+          <option value="Shopping">Shopping</option>
+        </select>
+      </div>
 
-            <div className={css.actions}>
-              <button
-                type="button"
-                onClick={onClose}
-                className={css.cancelButton}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className={css.submitButton}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? "Creating..." : "Create note"}
-              </button>
-            </div>
-          </Form>
-        );
-      }}
-    </Formik>
+      <div className={css.actions}>
+        <button type="button" onClick={onCancel} className={css.cancelButton}>
+          Cancel
+        </button>
+        <button type="submit" className={css.submitButton} disabled={isPending}>
+          {isPending ? "Creating..." : "Create note"}
+        </button>
+      </div>
+    </form>
   );
 }

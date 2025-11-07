@@ -15,27 +15,29 @@ type NotesClientProps = { initialTag?: string };
 
 export default function NotesClient({ initialTag = "" }: NotesClientProps) {
   const [page, setPage] = useState(1);
-  const [topic, setTopic] = useState("");
-
   const tag = initialTag; 
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data, isLoading, isError, isSuccess, error } = useQuery({
-    queryKey: ["notes", topic, page, { tag }], 
-    queryFn: () => fetchNotes({ search: topic, page, tag: tag || undefined }), 
+    queryKey: ["notes", searchQuery, page, { tag }], 
+    queryFn: () => fetchNotes({ search: searchQuery, page, tag: tag || undefined }), 
     placeholderData: keepPreviousData,
     refetchOnMount: false,
   });
 
-  useEffect(() => { setPage(1); }, [initialTag]);
+  useEffect(() => {
+    setPage(1);
+    setSearchQuery("");
+  }, [initialTag]);
 
   const handleSearch = useDebouncedCallback((q: string) => {
-    setTopic(q);
+    setSearchQuery(q);
     setPage(1);
   }, 600);
   return (
     <div className={css.app}>
       <header className={css.toolbar}>
-        <SearchBox onSearch={handleSearch} searchQuery={topic} />
+        <SearchBox onSearch={handleSearch} searchQuery={searchQuery} />
         {isSuccess && data.totalPages > 1 && (
           <Pagination
             totalPages={data.totalPages}
